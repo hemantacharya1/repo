@@ -1,0 +1,19 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+fastapi
+uvicorn
+
+# ML / embedding
+torch
+transformers
+sentence-transformers
+
+# CLI / utilities
+typer
+
+# Datasets + images + HTTP
+datasets
+Pillow
+requests
+
+# Chroma HTTP client (thin client for server mode)
+chromadb-client

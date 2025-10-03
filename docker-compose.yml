@@ -1,0 +1,66 @@
+# docker-compose.yml
+
+version: '3.8'
+
+services:
+  # 1. Vector Database Service
+  # Uses the official ChromaDB image. Persists data in a named volume.
+  vector_db:
+    image: chromadb/chroma
+    container_name: vector_db
+    ports:
+      - "8001:8000" # Exposing on 8001 to avoid conflict with api_service
+    volumes:
+      - chroma_data:/chroma/.chroma/index
+
+  # 2. Machine Learning Inference Service
+  # Builds from our local Dockerfile. Loads models and exposes ML endpoints.
+  ml_service:
+    build:
+      context: ./ml_service
+    container_name: ml_service
+    ports:
+      - "8002:8000"
+    volumes:
+      # Mounts local code for hot-reloading during development
+      - ./ml_service/app:/app/app
+      # Mounts the named volume where images will be downloaded and stored
+      - image_data:/data/images
+    environment:
+      # Ensures Python logs are printed immediately
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      vector_db:
+        condition: service_started  # Waits for vector_db to be ready
+
+  # 3. Main API Service (User Facing)
+  # The primary entry point for user requests. Orchestrates other services.
+  api_service:
+    build:
+      context: ./api_service
+    container_name: api_service
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./api_service/app:/app/app
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ML_SERVICE_URL=http://ml_service:8000
+    depends_on:
+      - ml_service
+
+  # 4. Image Server
+  # A lightweight Nginx server to serve the images stored in the named volume.
+  image_server:
+    image: nginx:latest
+    container_name: image_server
+    ports:
+      - "8080:80"
+    volumes:
+      # Mounts the same volume as ml_service, but read-only for security
+      - image_data:/usr/share/nginx/html/images:ro
+
+# Top-level declaration for named volumes used by the services
+volumes:
+  chroma_data:
+  image_data:
